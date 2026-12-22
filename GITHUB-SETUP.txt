@@ -1,0 +1,17 @@
+Repository name
+kemono-directory
+
+About
+A free browser-based artist bookmark manager. Save portfolios and Patreon links, search by name or handle, filter by discipline and export JSON backups.
+
+Website
+https://kemono.ac/
+
+Topics
+artist-directory, bookmark-manager, illustration, animation, game-development, offline-first, localstorage, javascript, json, creator-tools
+
+Suggested profile bio
+Building Kemono Directory, a browser tool for organizing artist profiles and finding creators by name or handle.
+
+Publication notes
+Upload README.md and index.html to the repository root. Keep this setup note and personal backups off the public site. The HTML metadata applies to the hosted app. Once the final public app URL is known, use it for the canonical and og:url tags.

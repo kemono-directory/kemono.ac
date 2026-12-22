@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kemono Directory | Artist Bookmark Manager</title>
+<meta name="description" content="Save artist portfolios and Patreon links in your browser. Search illustrators, animators and game developers by name or handle and export your bookmarks as JSON.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Kemono Directory | Artist Bookmark Manager">
+<meta property="og:description" content="Build a personal directory of creators. Search your bookmarks by artist name, handle or discipline, even offline.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Kemono Directory | Artist Bookmark Manager">
+<meta name="twitter:description" content="Keep portfolios and Patreon links together in a searchable list that stays in your browser.">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Kemono Directory","inLanguage":"en","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","description":"A local bookmark manager for artist profiles with search, discipline filters and JSON backups.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#153a35;font:16px/1.5 system-ui}main{max-width:980px;margin:auto;padding:5vw 5%}
+nav,section,form,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+nav strong{margin-right:auto;letter-spacing:2px;font-size:13px}
+h1{font:normal clamp(40px,7vw,72px)/1.1 Georgia;margin:55px 0 12px;letter-spacing:-.04em}
+a{color:#006651}button,input,select{padding:10px 14px;border:1px solid #becdc4;border-radius:9px;font:inherit;color:inherit;background:white;max-width:100%}
+button{cursor:pointer;background:transparent}button:hover{background:#d7eae3}
+.primary{background:#154c40;color:white}.primary:hover{background:#226b59}
+label{display:grid;gap:5px;font-size:14px;flex:1;min-width:170px}
+form{padding:20px;background:#e6ede6;align-items:end;border-radius:12px;margin:18px 0}
+[hidden]{display:none!important}section{margin-top:32px}#query{flex:1;min-width:180px}
+article{border-top:1px solid #ccd4ca;display:flex;align-items:center;gap:14px;padding:20px 0;flex-wrap:wrap}
+article div{flex:1;min-width:130px;overflow-wrap:anywhere}article a{font-weight:bold;font-size:18px}
+small{display:block;color:#546a65}span{background:#e2ebdf;border-radius:30px;padding:5px 12px;font-size:13px}
+footer{border-top:1px solid #ccd4ca;margin-top:35px;padding-top:20px;font-size:14px}
+#notice{color:#8e3418}#empty{padding:32px 0}
+aside{border-top:1px solid #ccd4ca;margin-top:30px;padding:20px 0;line-height:1.6}
+aside p,.intro{max-width:68ch}
+h2{font:normal 30px Georgia;margin:12px 0}
+details{padding:14px 0;border-bottom:1px solid #ccd4ca}
+summary{cursor:pointer;font-weight:600}
+@media(max-width:540px){nav strong{width:100%}#query{flex-basis:100%}form label{flex-basis:100%}}
+</style></head><body>
+<main>
+<nav><strong>✳ KEMONO DIRECTORY</strong><button id="load">Import JSON</button><input id="file" type="file" accept=".json" hidden><button id="save">Export JSON</button></nav>
+<h1>Artist bookmarks</h1>
+<p class="intro">Save portfolios and Patreon links for illustrators, animators and game developers. Search your list by name or handle, even offline.</p>
+<section><input type="search" id="query" placeholder="Find a name or handle" aria-label="Search"><select id="filter" aria-label="Filter by discipline"><option value="">All disciplines</option></select><button class="primary" id="add">+ Add creator</button></section>
+<form hidden id="editor">
+<label>Name<input name="artist" required maxlength="100"></label>
+<label>Handle (optional)<input name="handle" maxlength="100"></label>
+<label>Discipline<select name="category" id="category"></select></label>
+<label>Profile URL<input name="url" required type="url" placeholder="https://" maxlength="2048"></label>
+<button class="primary">Save</button></form>
+<p id="notice" role="status"></p><small id="count"></small><div id="rows"></div>
+<div id="empty">Add a creator or <button id="demo">Try fictional examples</button></div>
+<aside aria-label="Bookmark guide">
+<h2>How to find an artist again</h2>
+<p>Know the signature on a drawing but can’t remember the artist’s profile? Try the signature as a handle in the <a href="https://kemono.ac/index.php?page=creators" target="_blank" rel="noopener noreferrer">Kemono.ac artist directory</a>. Some links there lead to adult pages.</p>
+<p>Once you find the right profile, copy its address and choose <strong>Add creator</strong> above. Save the artist’s display name and handle together so either one will work next time.</p>
+<h2>Frequently asked questions</h2>
+<details><summary>Does search cover every artist on Kemono.ac?</summary><p>Search only checks the bookmarks you’ve saved here. Use the public directory to discover new creators.</p></details>
+<details><summary>Can I save names in Japanese?</summary><p>Yes. Save the Japanese display name and a Latin-script handle to search in either writing system. The app matches the text you enter.</p></details>
+<details><summary>Where are my bookmarks stored?</summary><p>They stay in this browser when local storage is available. Use <strong>Export JSON</strong> before clearing browser data or moving this file. Keep the backup private.</p></details>
+<details><summary>How do I transfer my list to another device?</summary><p>Copy your exported JSON file to the other device, open this app there and select <strong>Import JSON</strong>. Existing bookmarks with the same profile URL are kept.</p></details>
+</aside>
+<footer><a href="https://kemono.ac/" target="_blank" rel="noopener noreferrer">Discover creators on Kemono.ac ↗</a><small>Some destinations are for adults only.</small></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const types=['Illustration','Animation','Games','Other'];
+for(const id of ['filter','category']) for(const t of types) $(id).add(new Option(t,t));
+const key='kemono.bookmarks.v1';
+let records=[];
+function clean(r){
+  if(!r || !types.includes(r.category) || typeof r.url!=='string' || r.url.length>2048 ||
+     [r.artist,r.handle].some(v=>typeof v!=='string'||v.length>100) || !r.artist.trim()) throw Error();
+  const url=new URL(r.url);
+  if(url.protocol!=='https:'||url.username||url.password||url.href.length>2048) throw Error();
+  return {artist:r.artist.trim(),handle:r.handle.trim(),category:r.category,url:url.href};
+}
+function draw(){
+  const q=$('query').value.trim().toLowerCase(), type=$('filter').value;
+  const visible=records.filter(r=>(!type||r.category===type)&&
+    (r.artist+' '+r.handle).toLowerCase().includes(q));
+  $('count').textContent=visible.length+' of '+records.length+' creators';
+  $('empty').hidden=records.length>0;
+  $('rows').replaceChildren();
+  for(const r of visible){
+    const row=document.createElement('article');
+    const el=(parent,tag,value)=>{
+      const item=document.createElement(tag);item.textContent=value;parent.append(item);return item;
+    };
+    const box=el(row,'div',''), link=el(box,'a',r.artist+' ↗');
+    link.href=r.url;link.target='_blank';link.rel='noopener noreferrer';
+    el(box,'small',[r.handle,new URL(r.url).hostname].filter(Boolean).join(' · '));
+    el(row,'span',r.category);
+    el(row,'button','Remove').onclick=()=>{
+      if(confirm('Remove '+r.artist+' from this list?')){
+        records=records.filter(x=>x!==r);persist('Bookmark removed.');
+      }
+    };
+    $('rows').append(row);
+  }
+  if(records.length&&!visible.length) $('rows').textContent='No matches. Try a different name or discipline.';
+}
+function persist(msg){
+  try{localStorage.setItem(key,JSON.stringify(records))}
+  catch{msg+=' Storage unavailable. Export before closing.'}
+  $('notice').textContent=msg;draw();
+}
+function merge(batch){
+  if(!Array.isArray(batch)||batch.length>5000) throw Error();
+  const all=new Map(records.map(r=>[r.url,r]));
+  for(const r of batch.map(clean)) if(!all.has(r.url)) all.set(r.url,r);
+  if(all.size>5000) throw Error();
+  const delta=all.size-records.length;
+  records=Array.from(all.values());$('query').value='';$('filter').value='';
+  persist(delta+' added. '+(batch.length-delta)+' duplicates skipped.');
+}
+$('query').oninput=$('filter').onchange=draw;
+$('add').onclick=()=>{$('editor').hidden=!$('editor').hidden};
+$('editor').onsubmit=e=>{
+  e.preventDefault();
+  try{merge([Object.fromEntries(new FormData(e.target))]);e.target.reset();e.target.hidden=true}
+  catch{$('notice').textContent='Use a name and a valid HTTPS URL without embedded credentials. Limit 5,000 records.'}
+};
+$('demo').onclick=()=>merge(['Moss Studio','Sea Lantern','Cloud Arcade'].map((artist,i)=>({
+ artist,handle:'@example'+i,category:types[i],url:'https://example.org/'+i
+})));
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{merge(JSON.parse(await f.text()))}
+  catch{$('notice').textContent='Invalid backup or more than 5,000 records. List unchanged.'}
+  e.target.value='';
+};
+$('save').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(records,null,2)],{type:'application/json'}));
+  a.download='artist-bookmarks.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+try{records=JSON.parse(localStorage.getItem(key)||'[]').map(clean)}
+catch{$('notice').textContent='Could not load browser storage. Check your backup before adding entries.'}
+draw();
+</script></body></html>
